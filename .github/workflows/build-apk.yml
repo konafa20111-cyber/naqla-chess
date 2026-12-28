@@ -1,0 +1,67 @@
+
+name: Build Naqla APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Extract project
+        run: |
+          mkdir project
+          unzip -q naqla-github-build.zip -d project
+
+      - name: Install dependencies
+        working-directory: project/naqla-chess
+        run: npm install
+
+      - name: Install Android
+        working-directory: project/naqla-chess
+        run: npm install --save-dev @capacitor/android@^7.4.3
+
+      - name: Build web app
+        working-directory: project/naqla-chess
+        run: npm run build
+
+      - name: Create Android project
+        working-directory: project/naqla-chess
+        run: npx cap add android
+
+      - name: Sync Android
+        working-directory: project/naqla-chess
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: project/naqla-chess/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: naqla-android-apk
+          path: project/naqla-chess/android/app/build/outputs/apk/debug/app-debug.apk
